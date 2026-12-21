@@ -2,7 +2,7 @@
 <title>Дизайн сайта · Чек-лист</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#23241f;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}button,select,input{font:inherit;color:inherit}button,select,label{cursor:pointer}button,select{border:0;background:none;border-radius:12px;padding:11px 15px}button:hover{background:#e8e8df}header,main,footer{max-width:1170px;margin:auto;padding:24px 4vw}header,.row,nav button,label,form{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between;flex-wrap:wrap}header{border-bottom:1px solid #dddcd4}strong{font-size:20px;letter-spacing:-.7px}strong i{font-style:normal;background:#d5f575;border-radius:11px;padding:6px 9px;margin-right:8px}select{max-width:190px;text-overflow:ellipsis}header button,form button,#next{background:#23241f;color:white}header button:hover,form button:hover,#next:hover{background:#474a40}h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.06em;font-weight:550}h2{font-size:clamp(25px,3.2vw,36px);letter-spacing:-.04em;line-height:1.1;margin:10px 0 24px}h3{font-size:17px;margin:25px 0 6px}.roles{border:1px solid #deded5;border-radius:30px;padding:4px;font-size:14px}.roles button{border-radius:22px}.roles [aria-pressed=true]{background:#22241e;color:white}.layout{display:grid;grid-template-columns:31% 1fr;gap:3%;margin-top:26px}article{background:white;padding:clamp(18px,3vw,40px);border-radius:25px}nav button{width:100%;text-align:left;padding:15px 12px;font-size:15px}nav b{font-weight:450;flex:1}small,footer,nav span{font-size:13px;color:#65675c}nav [aria-current=true]{background:#d5f575}nav [aria-current=true] b{font-weight:600}nav span{font-variant-numeric:tabular-nums}.track{height:6px;border-radius:4px;background:#e3e4da;margin:10px 0 20px;overflow:hidden}.track div{background:#577223;height:100%;transition:width .2s}label{align-items:flex-start;padding:16px 0;border-top:1px solid #ebebe6;overflow-wrap:anywhere}input[type=checkbox]{width:21px;height:21px;flex:none;margin:1px 2px 0 0;accent-color:#53711c}label:has(:checked){text-decoration:line-through;color:#74766b}aside{background:#f3f6e9;padding:18px;border-radius:14px;margin:20px 0;font-size:15px}aside b{display:block;margin-bottom:6px}form{margin-top:14px}input:not([type=checkbox]){border:1px solid #dedfd8;border-radius:12px;padding:12px;min-width:0;flex:1;width:100%}footer{padding-top:0}dialog{padding:24px;border:0;border-radius:20px;max-width:min(90%,400px)}dialog::backdrop{background:#18191066}
-@media(max-width:760px){.layout{display:block}nav{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:16px}nav button{padding:10px 0;justify-content:center;background:#eae9e2}nav b,nav span:last-child{display:none}header{padding:14px 4vw}header button,select{font-size:14px;padding:10px}select{max-width:145px}strong{font-size:17px}.roles button{padding:10px}article{border-radius:18px}}
+@media(max-width:760px){.layout{display:block}nav{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:16px}nav button{padding:10px 0;justify-content:center;background:#eae9e2}nav b,nav span:last-child{display:none}header{padding:14px 4vw}header button,select{font-size:14px;padding:10px}select{max-width:145px}strong{font-size:17px}.roles button{padding:10px}article{border-radius:18px}}
 </style>
 <header><strong><i>✓</i> Процессы</strong><div class="row"><select aria-label="Проект" id="projects"></select><button id="create">+ Проект</button></div></header>
 <main><div class="row"><h1>Дизайн сайта</h1><div class="roles"><button>Мои задачи</button><button>Заказчик</button></div></div>
@@ -12,11 +12,29 @@
 <aside></aside><div class="row"><button id="prev">← Назад</button><button id="next"></button></div></article></div></main>
 <footer>Отметки и проекты хранятся только в этом браузере. У каждого, кто откроет ссылку, будет свой список.</footer>
 <dialog><strong>Новый проект</strong><form id="newProject"><input aria-label="Название проекта" placeholder="Название проекта" maxlength="65" required><button>Создать</button></form><button id="cancel">Отмена</button></dialog>
-<script src="tasks.js"></script><script>
-const $=s=>document.querySelector(s),titles=['Бриф и предложение','Договор и предоплата','Подготовка к работе','Структура и прототип','Визуальная концепция','Макеты и проверка','Передача и оплата'],key='design-checklist-v1'
+<script src="tasks-v2.js"></script><script>
+const $=s=>document.querySelector(s),titles=['Бриф и предложение','Договор и предоплата','Подготовка к работе','Исследование','Структура и прототип','Визуальная концепция','Макеты и проверка','Передача и оплата'],key='design-checklist-v1'
 const project=name=>({name,done:{},extra:{},step:0,role:0})
 let state={current:0,all:[project('Первый проект')]}
 try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
+// Convert seven-stage projects once, including custom tasks appended to preparation.
+function splitResearch(q){
+ if(q.step>=3)q.step++
+ const move=k=>{
+  let [r,i,j]=k.split('-').map(Number)
+  if(i>=3)i++
+  else if(i===2 && j!==undefined){
+   if(r===1){
+    if(j<2)i=3
+    else j-=2
+   }else if(j>=19)j-=5
+   else if(j>=14){i=3;j=1+3*(j-14)}
+  }
+  return [r,i,j].filter(x=>x!==undefined).join('-')
+ }
+ for(const prop of ['done','extra'])q[prop]=Object.fromEntries(Object.entries(q[prop]).map(([k,v])=>[move(k),v]))
+}
+if(state.version!==2){state.all.forEach(splitResearch);state.version=2}
 let p=state.all[state.current]
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{$('footer').textContent='Сохранение недоступно. Изменения останутся только до закрытия страницы.'}}
 function el(parent,type,text){let n=document.createElement(type);n.textContent=text;parent.append(n);return n}
@@ -28,17 +46,17 @@ $('#projects').replaceChildren(...state.all.map((q,i)=>new Option(q.name,i,false
 document.querySelectorAll('.roles button').forEach((b,r)=>{b.setAttribute('aria-pressed',p.role===r);b.onclick=()=>{p.role=r;render();save()}})
 let i=p.step,nav=$('nav'),box=$('#items'),note=$('aside')
 nav.replaceChildren();box.replaceChildren();note.replaceChildren();$('#add').reset()
-$('h2').textContent=titles[i];$('#number').textContent='ЭТАП 0'+(i+1)+' / 07'
+$('h2').textContent=titles[i];$('#number').textContent='ЭТАП 0'+(i+1)+' / 0'+titles.length
 titles.forEach((title,k)=>{let b=el(nav,'button','');b.setAttribute('aria-current',k===i);b.setAttribute('aria-label',title);el(b,'span','0'+(k+1));el(b,'b',title);el(b,'span','');b.onclick=()=>jump(k)})
 tasks(i).forEach((t,j)=>{
 if(t.startsWith('#'))return el(box,'h3',t.slice(1))
-if(t.startsWith('!')){el(note,'b','Самопроверка');return el(note,'p',t.slice(1))}
+if(t.startsWith('!')){el(note,'b',p.role?'Результат':'Самопроверка');return el(note,'p',t.slice(1))}
 let l=el(box,'label',''),c=el(l,'input','');c.type='checkbox';c.checked=!!p.done[id(i,j)];el(l,'span',t)
 c.onchange=()=>{p.done[id(i,j)]=c.checked;update();save()}
 })
-if(!note.children.length && i===6)el(note,'p',p.role?'Платформу выбираете вы. В Figma вы получите макеты и пояснения для разработчика.':'Сверьте порядок передачи файлов, оплаты и приёмки с договором.')
+if(!note.children.length && i===titles.length-1)el(note,'p',p.role?'Платформу выбираете вы. В Figma вы получите макеты и пояснения для разработчика.':'Сверьте порядок передачи файлов, оплаты и приёмки с договором.')
 note.hidden=!note.children.length
-$('#prev').disabled=i===0;$('#next').hidden=i===6;$('#next').textContent=(titles[i+1]||'')+' →';update()
+$('#prev').disabled=i===0;$('#next').hidden=i===titles.length-1;$('#next').textContent=(titles[i+1]||'')+' →';update()
 }
 function update(){let total=0,done=0
 titles.forEach((t,i)=>{let n=0,d=0;tasks(i).forEach((s,j)=>{if(!/^[!#]/.test(s)){n++;if(p.done[id(i,j)])d++}})
