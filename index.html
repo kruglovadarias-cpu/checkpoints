@@ -24,8 +24,9 @@
 .trackCal{display:flex;align-items:center;position:relative;flex:1;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--day) - 1px),#eee calc(var(--day) - 1px) var(--day))}
 .strip{height:36px;background:#d5f575;border-radius:7px;display:flex;align-items:center;justify-content:space-between;font-size:13px;padding-left:5px;flex:none}
 .strip button{cursor:ew-resize;touch-action:none;padding:0;width:19px;height:36px;font-weight:700}
-.delay{width:var(--day);border:1px solid white;height:36px;border-radius:6px;display:grid;place-items:center;font-size:13px}
-#calendar p{margin:16px 0 6px;font-size:14px}
+.strip span{position:sticky;left:calc(var(--side) + 4px);font-variant-numeric:tabular-nums}
+.strip.late{padding-left:3px}
+.strip.late button{min-width:11px;font-size:11px}
 @media(max-width:650px){#calendar{--side:158px;--day:30px}.side{padding:5px;font-size:13px;gap:2px}.controls{flex-wrap:wrap;gap:3px}.controls button:last-child{margin:0;padding:2px 0;background:none}.grow{height:114px}#calendar .controls input{width:45px}.summary{font-size:13px}}
 </style>
 <header><strong><i>✓</i> Процессы</strong><div class="row"><select aria-label="Проект" id="projects"></select><button id="create">+ Проект</button></div></header>
@@ -148,20 +149,39 @@ function calendar(){
  }
  let jump=el(controls,'button',fmt(days[start])+' – '+fmt(days[end])+(extra?' (+'+extra+')':''))
  jump.title='Показать этап';jump.onclick=()=>scroll.scrollLeft=Math.max(0,(start-1)*unit)
- let area=add(row,'trackCal'),strip=add(area,'strip')
- strip.style.marginLeft=start*unit+'px';strip.style.width=n*unit+'px'
- let label=el(strip,'span',n),handle=el(strip,'button','Ⅱ')
- handle.setAttribute('aria-label','Изменить длительность · '+title);handle.title='Потяни за край или используй стрелки'
- handle.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();edit(n+(e.key==='ArrowRight'?1:-1),'.strip button')}}
+ let area=add(row,'trackCal')
+ function drawBar(value,delay){
+ const strip=add(area,delay?'strip late':'strip planned')
+ const prefix=delay?'+':''
+ const clamp=v=>Math.max(1,Math.min(120,v))
+ function resize(v,keyboard=false){
+ const selector=keyboard?(delay?'.strip.late button':'.strip.planned button'):null
+ if(!delay)return edit(v,selector)
+ c.late[i]=clamp(v);save();calendar()
+ if(selector)root.children[i+1].querySelector(selector).focus({preventScroll:true})
+ }
+ if(!delay)strip.style.marginLeft=start*unit+'px'
+ strip.style.width=value*unit+'px'
+ const label=el(strip,'span',prefix+value),handle=el(strip,'button','Ⅱ')
+ handle.setAttribute('aria-label',(delay?'Изменить задержку · ':'Изменить длительность · ')+title)
+ handle.title='Потяни за край или используй стрелки'
+ handle.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();resize(value+(e.key==='ArrowRight'?1:-1),true)}}
  handle.onpointerdown=e=>{
  if(e.button!==0)return
  handle.setPointerCapture(e.pointerId)
- let x=e.clientX,v=n
- handle.onpointermove=ev=>{v=Math.min(120,Math.max(1,n+Math.round((ev.clientX-x)/unit)));strip.style.width=v*unit+'px';input.value=v;label.textContent=v}
- handle.onpointerup=ev=>{handle.onpointermove=null;edit(n+Math.round((ev.clientX-x)/unit))}
+ const x=e.clientX,read=ev=>clamp(value+Math.round((ev.clientX-x)/unit))
+ handle.onpointermove=ev=>{
+ const v=read(ev)
+ strip.style.width=v*unit+'px'
+ if(!delay)input.value=v
+ label.textContent=prefix+v
+ }
+ handle.onpointerup=ev=>{handle.onpointermove=null;resize(read(ev))}
  handle.onpointercancel=()=>calendar()
  }
- for(let k=0;k<extra;k++){let block=add(area,'delay late','+1');block.title='Задержка · '+fmt(days[start+n+k],true)}
+ }
+ drawBar(n,false)
+ if(extra)drawBar(extra,true)
  })
  scroll.scrollLeft=pos
 }
