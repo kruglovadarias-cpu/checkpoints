@@ -28,6 +28,16 @@
 .strip.late{padding-left:3px}
 .strip.late button{min-width:11px;font-size:11px}
 @media(max-width:650px){#calendar{--side:158px;--day:30px}.side{padding:5px;font-size:13px;gap:2px}.controls{flex-wrap:wrap;gap:3px}.controls button:last-child{margin:0;padding:2px 0;background:none}.grow{height:114px}#calendar .controls input{width:45px}.summary{font-size:13px}}
+.strip.late{padding:0}
+.strip .reason{cursor:pointer;touch-action:manipulation;flex:1;text-align:left;font-size:13px;font-weight:400;padding-left:3px}
+.strip.late .grip{width:14px;flex:none}
+.strip .reason.has-note span{text-decoration:underline dotted;text-underline-offset:3px}
+#tip{position:fixed;z-index:10;pointer-events:none;background:#23241f;color:white;border-radius:10px;padding:10px 14px;max-width:min(330px,90vw);overflow-wrap:anywhere;white-space:pre-line;font-size:14px;box-shadow:0 4px 16px #0002}
+#reasonDialog{width:400px}
+#reasonDialog form{display:block}
+#reasonDialog textarea{width:100%;font:inherit;resize:vertical;min-height:110px;border:1px solid #bcbfb4;border-radius:12px;padding:12px}
+#reasonDialog .row{justify-content:flex-end;margin-top:14px}
+#reasonDialog button[type=button]{background:#efefe9;color:#23241f}
 </style>
 <header><strong><i>✓</i> Процессы</strong><div class="row"><select aria-label="Проект" id="projects"></select><button id="create">+ Проект</button></div></header>
 <main><div id="tabs"><a href="#checklist">Чек-лист</a><a href="#calendar">Календарь</a></div><div id="checklist" style="scroll-margin-top:220px"><div class="row"><h1>Дизайн сайта</h1><div class="roles"><button>Мои задачи</button><button>Заказчик</button></div></div>
@@ -38,12 +48,20 @@
 <div class="row"><h1>Календарь</h1><label class="date">Старт <input type="date" id="start" min="1900-01-01" max="9998-12-31"></label></div>
 <div class="row summary"><b id="range" aria-live="polite"></b><div><i></i> План　<i class="late"></i> Задержка</div></div>
 <div id="scroll"><div id="timeline"></div></div>
-<p>Тяни правый край полосы или меняй число дней. Жёлтая кнопка добавляет день задержки, серая убирает его. Следующие этапы сдвигаются автоматически.</p>
+<p>Тяни правый край полосы или меняй число дней. Жёлтая кнопка добавляет день задержки, серая убирает его. Нажми на жёлтую полосу, чтобы указать причину задержки. При наведении появится комментарий. Следующие этапы сдвигаются автоматически.</p>
 <small>В графике только понедельник — пятница, без учёта праздников. Сроки общие для обеих ролей.</small>
 </section>
 </main>
 <footer>Отметки и проекты хранятся только в этом браузере. У каждого, кто откроет ссылку, будет свой список.</footer>
 <dialog><strong>Новый проект</strong><form id="newProject"><input aria-label="Название проекта" placeholder="Название проекта" maxlength="65" required><button>Создать</button></form><button id="cancel">Отмена</button></dialog>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="reasonDialog" aria-labelledby="reasonTitle">
+<strong id="reasonTitle">Причина задержки</strong>
+<p id="reasonStage"></p>
+<form id="reasonForm"><textarea autofocus aria-label="Причина задержки" placeholder="Например, ждём фотографии от заказчика" maxlength="300"></textarea>
+<small>Чтобы удалить комментарий, очисти поле и сохрани.</small>
+<div class="row"><button type="button" id="dismissReason">Отмена</button><button>Сохранить</button></div></form>
+</dialog>
 <script src="tasks-v2.js"></script><script>
 const $=s=>document.querySelector(s),titles=['Бриф и предложение','Договор и предоплата','Подготовка к работе','Исследование','Структура и прототип','Визуальная концепция','Макеты и проверка','Передача и оплата'],key='design-checklist-v1'
 const project=name=>({name,done:{},extra:{},step:0,role:0})
@@ -117,7 +135,48 @@ function route(){
  for(let a of document.querySelectorAll('#tabs a'))a.setAttribute('aria-current',a.hash===(show?'#calendar':'#checklist')?'page':'false')
  if(show){plan();save();calendar()}
 }
+const tip=$('#tip'),dialogReason=$('#reasonDialog'),reasonField=$('#reasonForm textarea')
+function hideTip(){tip.hidden=true}
+window.addEventListener('scroll',hideTip,true)
+window.addEventListener('resize',hideTip)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
+$('#dismissReason').onclick=()=>dialogReason.close()
+function bindReason(strip,button,c,i){
+ const notes=c.notes??={}
+ function refresh(){
+ button.setAttribute('aria-label','Причина задержки · '+titles[i]+(notes[i]?' — '+notes[i]:''))
+ button.classList.toggle('has-note',!!notes[i])
+ }
+ refresh()
+ function show(x){
+ if(dialogReason.open)return
+ tip.textContent=notes[i]||'Указать причину задержки'
+ tip.hidden=false
+ tip.style.left=Math.max(6,Math.min(x,innerWidth-tip.offsetWidth-8))+'px'
+ const r=strip.getBoundingClientRect()
+ tip.style.top=Math.max(4,r.top>=tip.offsetHeight+10?r.top-tip.offsetHeight-8:Math.min(r.bottom+8,innerHeight-tip.offsetHeight-4))+'px'
+ }
+ strip.onpointerenter=e=>{if(e.pointerType==='mouse')show(e.clientX)}
+ strip.onpointerleave=hideTip
+ strip.onpointerdown=hideTip
+ button.onfocus=()=>{if(button.matches(':focus-visible'))show(button.getBoundingClientRect().left)}
+ button.onblur=hideTip
+ button.onclick=()=>{
+ hideTip()
+ $('#reasonStage').textContent=titles[i]+' · +'+c.late[i]+' раб. дн.'
+ reasonField.value=notes[i]||''
+ $('#reasonForm').onsubmit=e=>{
+ e.preventDefault()
+ const text=reasonField.value.trim()
+ if(text)notes[i]=text
+ else delete notes[i]
+ save();refresh();dialogReason.close();hideTip()
+ }
+ dialogReason.showModal()
+ }
+}
 function calendar(){
+ hideTip()
  const c=plan(),root=$('#timeline'),scroll=$('#scroll'),pos=scroll.scrollLeft
  const unit=parseInt(getComputedStyle($('#calendar')).getPropertyValue('--day'))
  const days=dates(c),total=days.length-8,late=c.late.reduce((a,b)=>a+b,0)
@@ -155,14 +214,17 @@ function calendar(){
  const prefix=delay?'+':''
  const clamp=v=>Math.max(1,Math.min(120,v))
  function resize(v,keyboard=false){
- const selector=keyboard?(delay?'.strip.late button':'.strip.planned button'):null
+ const selector=keyboard?(delay?'.strip.late .grip':'.strip.planned .grip'):null
  if(!delay)return edit(v,selector)
  c.late[i]=clamp(v);save();calendar()
  if(selector)root.children[i+1].querySelector(selector).focus({preventScroll:true})
  }
  if(!delay)strip.style.marginLeft=start*unit+'px'
  strip.style.width=value*unit+'px'
- const label=el(strip,'span',prefix+value),handle=el(strip,'button','Ⅱ')
+ const body=delay?el(strip,'button',''):strip
+ if(delay){body.className='reason';bindReason(strip,body,c,i)}
+ const label=el(body,'span',prefix+value),handle=el(strip,'button','Ⅱ')
+ handle.className='grip'
  handle.setAttribute('aria-label',(delay?'Изменить задержку · ':'Изменить длительность · ')+title)
  handle.title='Потяни за край или используй стрелки'
  handle.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();resize(value+(e.key==='ArrowRight'?1:-1),true)}}
