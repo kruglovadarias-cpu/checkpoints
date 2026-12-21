@@ -31,7 +31,15 @@
 .strip.late{padding:0}
 .strip .reason{cursor:pointer;touch-action:manipulation;flex:1;text-align:left;font-size:13px;font-weight:400;padding-left:3px}
 .strip.late .grip{width:14px;flex:none}
-.strip .reason.has-note span{text-decoration:underline dotted;text-underline-offset:3px}
+.strip.late{container-type:inline-size;position:relative}
+
+.strip .reason.has-note span::after{
+ content:"";position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);width:18px;height:18px;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%2323241f' d='M5 2h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-3.13A4 4 0 0 1 1 12V6a4 4 0 0 1 4-4Z'/%3E%3Cpath stroke='%23ffdf68' stroke-width='1.8' stroke-linecap='round' d='M5.5 7.2h9m-9 3.6h6'/%3E%3C/svg%3E")
+}
+@container (max-width:45px){
+ .strip .reason.has-note span::after{left:calc(var(--day) + 1px)}
+}
 #tip{position:fixed;z-index:10;pointer-events:none;background:#23241f;color:white;border-radius:10px;padding:10px 14px;max-width:min(330px,90vw);overflow-wrap:anywhere;white-space:pre-line;font-size:14px;box-shadow:0 4px 16px #0002}
 #reasonDialog{width:400px}
 #reasonDialog form{display:block}
