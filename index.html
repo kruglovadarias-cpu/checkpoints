@@ -46,31 +46,42 @@
 #reasonDialog textarea{width:100%;font:inherit;resize:vertical;min-height:110px;border:1px solid #bcbfb4;border-radius:12px;padding:12px}
 #reasonDialog .row{justify-content:flex-end;margin-top:14px}
 #reasonDialog button[type=button]{background:#efefe9;color:#23241f}
+#preview{width:min(980px,96vw);max-width:96vw;padding:14px}#viewer{display:block;width:100%;height:70vh;border:0;margin-top:10px;border-radius:14px}
+#tabs{flex-wrap:wrap;align-items:center;gap:12px}#seeView{background:#d5f575;margin-left:auto}
+#publishNote{display:block;border-top:1px solid #deded5;padding:15px 0}
+#publishNote textarea{display:block;font:inherit;padding:10px;width:100%;border:1px solid #deded5;border-radius:10px;margin:8px 0}
+#publishNote label{border:0;padding:0;font-weight:600}
 </style>
 <header><strong><i>✓</i> Процессы</strong><div class="row"><select aria-label="Проект" id="projects"></select><button id="create">+ Проект</button></div></header>
-<main><div id="tabs"><a href="#checklist">Чек-лист</a><a href="#calendar">Календарь</a></div><div id="checklist" style="scroll-margin-top:220px"><div class="row"><h1>Дизайн сайта</h1><div class="roles"><button>Мои задачи</button><button>Заказчик</button></div></div>
+<main><div id="tabs"><a href="#checklist">Чек-лист</a><a href="#calendar">Календарь</a><button id="seeView">Витрина заказчика</button></div><div id="checklist" style="scroll-margin-top:220px"><div class="row"><h1>Дизайн сайта</h1><div class="roles"><button>Мои задачи</button><button>От заказчика</button></div></div>
 <div class="layout"><section><div class="row"><b>Все этапы</b><small id="total" aria-live="polite"></small></div><div class="track"><div id="bar"></div></div><nav aria-label="Этапы"></nav></section>
 <article><div class="row"><small id="number"></small><small id="count" aria-live="polite"></small></div><h2></h2><div id="items"></div>
 <form id="add"><input required maxlength="400" placeholder="Новая задача" aria-label="Новая задача"><button>Добавить</button></form>
-<aside></aside><div class="row"><button id="prev">← Назад</button><button id="next"></button></div></article></div></div><section id="calendar" style="scroll-margin-top:220px" hidden>
+<aside></aside>
+<form id="publishNote"><label for="publicText">Комментарий для заказчика</label>
+<small>Появится в витрине этого этапа. Не указывайте имена, контакты, ссылки и внутренние сведения. Чтобы убрать, сохраните пустое поле.</small>
+<textarea id="publicText" maxlength="300" rows="2"></textarea><div class="row"><button>Сохранить</button><small role="status" id="feedback"></small></div></form><div class="row"><button id="prev">← Назад</button><button id="next"></button></div></article></div></div><section id="calendar" style="scroll-margin-top:220px" hidden>
 <div class="row"><h1>Календарь</h1><label class="date">Старт <input type="date" id="start" min="1900-01-01" max="9998-12-31"></label></div>
 <div class="row summary"><b id="range" aria-live="polite"></b><div><i></i> План　<i class="late"></i> Задержка</div></div>
 <div id="scroll"><div id="timeline"></div></div>
 <p>Тяни правый край полосы или меняй число дней. Жёлтая кнопка добавляет день задержки, серая убирает его. Нажми на жёлтую полосу, чтобы указать причину задержки. При наведении появится комментарий. Следующие этапы сдвигаются автоматически.</p>
-<small>В графике только понедельник — пятница, без учёта праздников. Сроки общие для обеих ролей.</small>
+<small>В графике только понедельник — пятница, без учёта праздников. Сроки видны в витрине. Причины задержки остаются личными. Для заказчика напишите отдельный комментарий в чек-листе.</small>
 </section>
 </main>
 <footer>Отметки и проекты хранятся только в этом браузере. У каждого, кто откроет ссылку, будет свой список.</footer>
 <dialog><strong>Новый проект</strong><form id="newProject"><input aria-label="Название проекта" placeholder="Название проекта" maxlength="65" required><button>Создать</button></form><button id="cancel">Отмена</button></dialog>
+<dialog id="preview" aria-label="Предпросмотр витрины"><div class="row"><b>Предпросмотр</b><button id="downloadView">Скачать снимок HTML</button><button id="exitView">Закрыть</button></div>
+<small>Снимок показывает состояние на момент скачивания. В него входят только публичные пункты, сроки и комментарии для заказчика.</small>
+</dialog>
 <div id="tip" role="tooltip" hidden></div>
 <dialog id="reasonDialog" aria-labelledby="reasonTitle">
-<strong id="reasonTitle">Причина задержки</strong>
+<strong id="reasonTitle">Причина задержки · только для меня</strong>
 <p id="reasonStage"></p>
 <form id="reasonForm"><textarea autofocus aria-label="Причина задержки" placeholder="Например, ждём фотографии от заказчика" maxlength="300"></textarea>
 <small>Чтобы удалить комментарий, очисти поле и сохрани.</small>
 <div class="row"><button type="button" id="dismissReason">Отмена</button><button>Сохранить</button></div></form>
 </dialog>
-<script src="tasks-v2.js"></script><script>
+<script src="tasks-v2.js"></script><script defer src="showcase.js?v=8"></script><script>
 const $=s=>document.querySelector(s),titles=['Бриф и предложение','Договор и предоплата','Подготовка к работе','Исследование','Структура и прототип','Визуальная концепция','Макеты и проверка','Передача и оплата'],key='design-checklist-v1'
 const project=name=>({name,done:{},extra:{},step:0,role:0})
 let state={current:0,all:[project('Первый проект')]}
@@ -98,10 +109,34 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{$('foo
 function el(parent,type,text){let n=document.createElement(type);n.textContent=text;parent.append(n);return n}
 function tasks(i){return [...lists[p.role][i],...(p.extra[p.role+'-'+i]||[])]}
 function id(i,j){return [p.role,i,j].join('-')}
+function serviceSetup(box){
+ const group=el(box,'section','')
+ const title=el(group,'h3','Вёрстка сайта · раздел «Услуги»')
+ title.id='servicesTitle'
+ const choice=el(group,'select','')
+ choice.setAttribute('aria-labelledby',title.id)
+ choice.style.cssText='width:100%;max-width:100%;background:#f3f6e9;margin:6px 0 12px'
+ for(const [value,text] of [['','Кто заполнит раздел?'],['team','Команда за отдельную плату'],['video','Заказчик по видеоинструкции'],['skip','Раздела или вёрстки нет']])choice.add(new Option(text,value))
+ choice.value=p.services?.mode||''
+ const detail=el(group,'div','')
+ function show(){
+  detail.replaceChildren()
+  const mode=choice.value
+  if(mode!=='team'&&mode!=='video')return
+  const row=el(detail,'label',''),check=el(row,'input','')
+  check.type='checkbox'
+  check.checked=!!p.services?.done
+  el(row,'span',mode==='team'?'Согласовать доплату с заказчиком и заполнить раздел «Услуги» на выбранной платформе.':'Записать и передать заказчику видео о том, как добавлять и редактировать услуги на выбранной платформе.')
+  check.onchange=()=>{p.services.done=check.checked;save()}
+ }
+ choice.onchange=()=>{p.services={mode:choice.value,done:false};show();save()}
+ show()
+}
 function jump(i){p.step=i;render();save();if(innerWidth<761)$('article').scrollIntoView({block:'start'})}
 function render(){
 $('#projects').replaceChildren(...state.all.map((q,i)=>new Option(q.name,i,false,i===state.current)))
 document.querySelectorAll('.roles button').forEach((b,r)=>{b.setAttribute('aria-pressed',p.role===r);b.onclick=()=>{p.role=r;render();save()}})
+if(typeof loadUpdate==='function')loadUpdate(p.step)
 let i=p.step,nav=$('nav'),box=$('#items'),note=$('aside')
 nav.replaceChildren();box.replaceChildren();note.replaceChildren();$('#add').reset()
 $('h2').textContent=titles[i];$('#number').textContent='ЭТАП 0'+(i+1)+' / 0'+titles.length
@@ -112,6 +147,7 @@ if(t.startsWith('!')){el(note,'b',p.role?'Результат':'Самопров�
 let l=el(box,'label',''),c=el(l,'input','');c.type='checkbox';c.checked=!!p.done[id(i,j)];el(l,'span',t)
 c.onchange=()=>{p.done[id(i,j)]=c.checked;update();save()}
 })
+if(!p.role&&i===7)serviceSetup(box)
 if(!note.children.length && i===titles.length-1)el(note,'p',p.role?'Платформу выбираете вы. В Figma вы получите макеты и пояснения для разработчика.':'Сверьте порядок передачи файлов, оплаты и приёмки с договором.')
 note.hidden=!note.children.length
 $('#prev').disabled=i===0;$('#next').hidden=i===titles.length-1;$('#next').textContent=(titles[i+1]||'')+' →';update()
