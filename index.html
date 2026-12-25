@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Дизайн сайта · Чек-лист</title>
+<meta name="referrer" content="no-referrer"><title>Дизайн сайта · Чек-лист</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#23241f;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}button,select,input{font:inherit;color:inherit}button,select,label{cursor:pointer}button,select{border:0;background:none;border-radius:12px;padding:11px 15px}button:hover{background:#e8e8df}header,main,footer{max-width:1170px;margin:auto;padding:24px 4vw}header,.row,nav button,label,form{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between;flex-wrap:wrap}header{border-bottom:1px solid #dddcd4}strong{font-size:20px;letter-spacing:-.7px}strong i{font-style:normal;background:#d5f575;border-radius:11px;padding:6px 9px;margin-right:8px}select{max-width:190px;text-overflow:ellipsis}header button,form button,#next{background:#23241f;color:white}header button:hover,form button:hover,#next:hover{background:#474a40}h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.06em;font-weight:550}h2{font-size:clamp(25px,3.2vw,36px);letter-spacing:-.04em;line-height:1.1;margin:10px 0 24px}h3{font-size:17px;margin:25px 0 6px}.roles{border:1px solid #deded5;border-radius:30px;padding:4px;font-size:14px}.roles button{border-radius:22px}.roles [aria-pressed=true]{background:#22241e;color:white}.layout{display:grid;grid-template-columns:31% 1fr;gap:3%;margin-top:26px}article{background:white;padding:clamp(18px,3vw,40px);border-radius:25px}nav button{width:100%;text-align:left;padding:15px 12px;font-size:15px}nav b{font-weight:450;flex:1}small,footer,nav span{font-size:13px;color:#65675c}nav [aria-current=true]{background:#d5f575}nav [aria-current=true] b{font-weight:600}nav span{font-variant-numeric:tabular-nums}.track{height:6px;border-radius:4px;background:#e3e4da;margin:10px 0 20px;overflow:hidden}.track div{background:#577223;height:100%;transition:width .2s}label{align-items:flex-start;padding:16px 0;border-top:1px solid #ebebe6;overflow-wrap:anywhere}input[type=checkbox]{width:21px;height:21px;flex:none;margin:1px 2px 0 0;accent-color:#53711c}label:has(:checked){text-decoration:line-through;color:#74766b}aside{background:#f3f6e9;padding:18px;border-radius:14px;margin:20px 0;font-size:15px}aside b{display:block;margin-bottom:6px}form{margin-top:14px}input:not([type=checkbox]){border:1px solid #dedfd8;border-radius:12px;padding:12px;min-width:0;flex:1;width:100%}footer{padding-top:0}dialog{padding:24px;border:0;border-radius:20px;max-width:min(90%,400px)}dialog::backdrop{background:#18191066}
 @media(max-width:760px){.layout{display:block}nav{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:16px}nav button{padding:10px 0;justify-content:center;background:#eae9e2}nav b,nav span:last-child{display:none}header{padding:14px 4vw}header button,select{font-size:14px;padding:10px}select{max-width:145px}strong{font-size:17px}.roles button{padding:10px}article{border-radius:18px}}
@@ -51,8 +51,16 @@
 #publishNote{display:block;border-top:1px solid #deded5;padding:15px 0}
 #publishNote textarea{display:block;font:inherit;padding:10px;width:100%;border:1px solid #deded5;border-radius:10px;margin:8px 0}
 #publishNote label{border:0;padding:0;font-weight:600}
+#diskPanel{max-width:1170px;margin:auto;padding:10px 4vw;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+#diskPanel button{padding:7px 12px;background:#e6e9da}
+#diskPanel [role=status]{flex:1;min-width:185px}
 </style>
 <header><strong><i>✓</i> Процессы</strong><div class="row"><select aria-label="Проект" id="projects"></select><button id="create">+ Проект</button></div></header>
+<section id="diskPanel" aria-label="Хранение проектов"><span id="diskState" role="status">Проекты в этом браузере</span>
+<button hidden id="connectDisk">Войти через Яндекс</button>
+<button hidden id="refreshDisk">Обновить</button>
+<button hidden id="exportDisk">Скачать копию</button>
+<button hidden id="exitDisk">Выйти</button></section>
 <main><div id="tabs"><a href="#checklist">Чек-лист</a><a href="#calendar">Календарь</a><button id="seeView">Витрина заказчика</button></div><div id="checklist" style="scroll-margin-top:220px"><div class="row"><h1>Дизайн сайта</h1><div class="roles"><button>Мои задачи</button><button>От заказчика</button></div></div>
 <div class="layout"><section><div class="row"><b>Все этапы</b><small id="total" aria-live="polite"></small></div><div class="track"><div id="bar"></div></div><nav aria-label="Этапы"></nav></section>
 <article><div class="row"><small id="number"></small><small id="count" aria-live="polite"></small></div><h2></h2><div id="items"></div>
@@ -105,7 +113,8 @@ function splitResearch(q){
 }
 if(state.version!==2){state.all.forEach(splitResearch);state.version=2}
 let p=state.all[state.current]
-function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{$('footer').textContent='Сохранение недоступно. Изменения останутся только до закрытия страницы.'}}
+let saveDisk=null
+function save(){if(saveDisk)return saveDisk();try{localStorage.setItem(key,JSON.stringify(state))}catch{$('footer').textContent='Сохранение недоступно. Изменения останутся только до закрытия страницы.'}}
 function el(parent,type,text){let n=document.createElement(type);n.textContent=text;parent.append(n);return n}
 function tasks(i){return [...lists[p.role][i],...(p.extra[p.role+'-'+i]||[])]}
 function id(i,j){return [p.role,i,j].join('-')}
@@ -295,4 +304,4 @@ $('#start').onchange=e=>{if(e.target.value&&e.target.validity.valid){plan().star
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)})
 window.matchMedia('(max-width:650px)').addEventListener('change',()=>{if(!$('#calendar').hidden)calendar()})
 route()
-</script></html>
+</script><script type="module" src="disk.js"></script></html>
