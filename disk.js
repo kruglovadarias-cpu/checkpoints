@@ -9,22 +9,27 @@ const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)))
 async function login(){
  const verifier=random(),nonce=random()
  const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
- sessionStorage.setItem(pending,JSON.stringify({nonce,verifier,time:Date.now(),calendar:location.hash==='#calendar'}))
+ localStorage.setItem(pending,JSON.stringify({nonce,verifier,time:Date.now(),calendar:activeScreen==='calendar'}))
  location.assign('https://oauth.yandex.ru/authorize?'+new URLSearchParams({
-  response_type:'code',client_id:clientId,redirect_uri:redirect,state:nonce,
+  response_type:'code',force_confirm:'yes',client_id:clientId,redirect_uri:redirect,state:nonce,
   code_challenge:challenge,code_challenge_method:'S256',scope:'cloud_api:disk.app_folder'
  }))
 }
 async function authorize(params){
- const prior=JSON.parse(sessionStorage.getItem(pending)||'null')
- sessionStorage.removeItem(pending)
- history.replaceState(null,'',redirect+(prior?.calendar?'#calendar':'#checklist'))
- if(!prior||Date.now()-prior.time>900000||params.get('state')!==prior.nonce||!params.get('code'))throw Error('auth')
+ const prior=JSON.parse(localStorage.getItem(pending)||'null')
+ if(prior&&params.get('state')===prior.nonce)localStorage.removeItem(pending)
+ history.replaceState(null,'',redirect)
+ if(params.has('error'))throw Error('denied')
+ if(!prior||Date.now()-prior.time>900000||params.get('state')!==prior.nonce||!params.get('code'))throw Error('state')
+ activeScreen=prior.calendar?'calendar':'checklist'
+ say('Проверяю вход через Яндекс…')
  const res=await fetch('https://oauth.yandex.ru/token',{method:'POST',redirect:'error',body:new URLSearchParams({
   grant_type:'authorization_code',code:params.get('code'),client_id:clientId,code_verifier:prior.verifier
  })})
  const data=await res.json()
  if(!res.ok||!data.access_token)throw Error('auth')
+ if(data.scope&&!data.scope.split(' ').includes('cloud_api:disk.app_folder'))throw Error('403')
+ say('Проверяю папку на Яндекс Диске…')
  return diskStore(data.access_token)
 }
 function freeze(value){
@@ -33,7 +38,7 @@ function freeze(value){
 }
 async function mount(store){
  let revision=await store.latest()
- if(!revision&&location.hash==='#calendar')history.replaceState(null,'',redirect+'#checklist')
+ if(!revision)activeScreen='checklist'
  const initial=revision?await store.read(revision):{version:2,current:0,all:[project('Новый проект')]}
  let saved=JSON.stringify(initial),timer,busy=false,queued=false
  const dirty=()=>saved!==JSON.stringify(state)
@@ -93,7 +98,7 @@ async function mount(store){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)push();else pull(false)})
  saveDisk=schedule
  display(initial)
- if(!revision&&location.hash!=='#calendar'){
+ if(!revision){
   const form=$('#newProject')
   const add=form.onsubmit
   form.onsubmit=e=>{
@@ -107,11 +112,17 @@ if(clientId&&location.origin+location.pathname===redirect){
  say('Только в браузере · для проектов на Диске войди через Яндекс')
  connect.hidden=false
  connect.onclick=()=>login().catch(()=>say('Не удалось начать вход. Разреши хранение данных для сайта.'))
- const params=new URLSearchParams(location.search)
+ const params=new URLSearchParams(location.search||location.hash.slice(1))
  if(params.has('code')||params.has('error')){
   freeze(true);connect.disabled=true;say('Открываю проекты Яндекс Диска…')
   try{await mount(await authorize(params))}
-  catch(e){say('Диск не подключён ('+(['auth','401','403','404','format','host'].includes(e.message)?e.message:'ошибка соединения')+'). Сейчас открыт локальный список.')}
+  catch(e){
+   const reasons={state:'Вход прерван. Повтори его в том же браузере.',denied:'Яндекс не выдал доступ к папке приложения.',auth:'Яндекс не принял код входа. Повтори вход.',401:'Диск не принял авторизацию.',403:'Нет доступа к папке приложения.',404:'Диск не нашёл папку приложения. Открой Диск в этом аккаунте и повтори вход.',format:'Не удалось прочитать файл проектов.'}
+   const msg=reasons[e.message]||('Сбой на этапе «'+$('#diskState').textContent+'»')
+   $('#diskState').dataset.error='true'
+   say(msg+' Сейчас открыт локальный список.')
+   connect.textContent='Повторить вход'
+  }
   finally{connect.disabled=false;freeze(false)}
  }
 }
