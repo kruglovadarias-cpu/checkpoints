@@ -55,14 +55,41 @@
 #diskPanel button{padding:7px 12px;background:#e6e9da}
 #diskPanel [role=status]{flex:1;min-width:185px}
 #diskState[data-error]{color:#932e16;font-weight:600}
+
+[hidden]{display:none!important}
+button{transition:background-color .15s,color .15s}
+button:focus-visible{outline:2px solid #587423;outline-offset:3px}
+#homeButton,.archiveAction{background:transparent;color:#505448}
+#homeButton:hover,.archiveAction:hover,#diskPanel button:hover{background:#e6e7dd;color:#22241e}
+header button{padding:12px 19px;border-radius:14px;font-weight:500}
+#home .row{margin:10px 0 26px}
+#filters{display:flex;gap:4px;padding:4px;border:1px solid #ddded3;border-radius:32px}
+#filters button{border-radius:24px;padding:9px 17px;font-size:15px}
+#filters [aria-pressed=true]{background:#242520;color:white}
+#cards{display:grid;gap:12px}
+.projectCard{display:flex;align-items:center;gap:12px;background:white;border-radius:20px;padding:8px 16px 8px 8px}
+.openProject{display:grid;grid-template-columns:1.3fr 1fr .8fr;align-items:center;gap:24px;flex:1;text-align:left;min-width:0;padding:18px 20px}
+.openProject:hover{background:#f5f7ef}
+.openProject b{overflow-wrap:anywhere;font-size:21px;letter-spacing:-.03em}
+.openProject span{min-width:0}
+.openProject small{display:block;margin-bottom:5px}
+.openProject .track{display:block;margin:9px 0 0}
+.openProject .track i{display:block;height:100%;background:#749431}
+#cards .empty{background:white;padding:42px 24px;border-radius:20px;text-align:center;color:#525548}
+.archiveAction{font-size:14px}
+@media(max-width:760px){
+header{gap:12px}header .row{gap:4px}header button{font-size:14px;padding:10px 12px}
+.projectCard{display:block;padding:10px}.openProject{width:100%;grid-template-columns:1fr;gap:14px;padding:12px}
+.archiveAction{margin-top:4px}#home .row{margin-bottom:16px}
+}
 </style>
-<header><strong><i>✓</i> Процессы</strong><div class="row"><select aria-label="Проект" id="projects"></select><button id="create">+ Проект</button></div></header>
+<header><strong><i>✓</i> Процессы</strong><div class="row"><button id="homeButton" hidden>Мои проекты</button><button id="create">Создать проект</button></div></header>
 <section id="diskPanel" aria-label="Хранение проектов"><span id="diskState" role="status">Проекты в этом браузере</span>
 <button hidden id="connectDisk">Войти через Яндекс</button>
 <button hidden id="refreshDisk">Обновить</button>
 <button hidden id="exportDisk">Скачать копию</button>
 <button hidden id="exitDisk">Выйти</button></section>
-<main><div id="tabs"><button type="button" data-screen="checklist" aria-controls="checklist">Чек-лист</button><button type="button" data-screen="calendar" aria-controls="calendar">Календарь</button><button id="seeView">Витрина заказчика</button></div><div id="checklist" style="scroll-margin-top:220px"><div class="row"><h1>Дизайн сайта</h1><div class="roles"><button>Мои задачи</button><button>От заказчика</button></div></div>
+<main><section id="home"><div class="row"><h1>Мои проекты</h1><div id="filters"><button id="activeList">В работе</button><button id="archiveList">Архив</button></div></div><div id="cards"></div></section><div id="tabs"><button type="button" data-screen="checklist" aria-controls="checklist">Чек-лист</button><button type="button" data-screen="calendar" aria-controls="calendar">Календарь</button><button id="seeView">Витрина заказчика</button></div><div id="checklist" style="scroll-margin-top:220px"><div class="row"><h1 id="projectTitle" style="overflow-wrap:anywhere;max-width:100%"></h1><div class="roles"><button>Мои задачи</button><button>От заказчика</button></div></div>
 <div class="layout"><section><div class="row"><b>Все этапы</b><small id="total" aria-live="polite"></small></div><div class="track"><div id="bar"></div></div><nav aria-label="Этапы"></nav></section>
 <article><div class="row"><small id="number"></small><small id="count" aria-live="polite"></small></div><h2></h2><div id="items"></div>
 <form id="add"><input required maxlength="400" placeholder="Новая задача" aria-label="Новая задача"><button>Добавить</button></form>
@@ -93,7 +120,7 @@
 <script src="tasks-v2.js"></script><script defer src="showcase.js?v=8"></script><script>
 const $=s=>document.querySelector(s),titles=['Бриф и предложение','Договор и предоплата','Подготовка к работе','Исследование','Структура и прототип','Визуальная концепция','Макеты и проверка','Передача и оплата'],key='design-checklist-v1'
 const project=name=>({name,done:{},extra:{},step:0,role:0})
-let state={current:0,all:[project('Первый проект')]}
+let state={current:0,all:[{...project('Первый проект'),placeholder:true}]}
 try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
 // Convert seven-stage projects once, including custom tasks appended to preparation.
 function splitResearch(q){
@@ -144,7 +171,7 @@ function serviceSetup(box){
 }
 function jump(i){p.step=i;render();save();if(innerWidth<761)$('article').scrollIntoView({block:'start'})}
 function render(){
-$('#projects').replaceChildren(...state.all.map((q,i)=>new Option(q.name,i,false,i===state.current)))
+$('#projectTitle').textContent=p.name
 document.querySelectorAll('.roles button').forEach((b,r)=>{b.setAttribute('aria-pressed',p.role===r);b.onclick=()=>{p.role=r;render();save()}})
 if(typeof loadUpdate==='function')loadUpdate(p.step)
 let i=p.step,nav=$('nav'),box=$('#items'),note=$('aside')
@@ -168,9 +195,52 @@ total+=n;done+=d;$('nav').children[i].lastChild.textContent=d===n?'✓':d+'/'+n
 if(i===p.step)$('#count').textContent=d+' из '+n})
 $('#total').textContent=done+' из '+total;$('#bar').style.width=done/total*100+'%'}
 $('#prev').onclick=()=>jump(p.step-1);$('#next').onclick=()=>jump(p.step+1)
-$('#projects').onchange=e=>{state.current=+e.target.value;p=state.all[state.current];render();route();save()}
+let archivedView=false
+function dashboard(){
+ const cards=$('#cards')
+ cards.replaceChildren()
+ const list=state.all.filter(q=>!q.placeholder)
+ const count=list.filter(q=>q.archived).length
+ for(const [id,label,flag,n] of [['#activeList','В работе',false,list.length-count],['#archiveList','Архив',true,count]]){
+  const button=$(id)
+  button.textContent=label+' · '+n
+  button.setAttribute('aria-pressed',flag===archivedView)
+  button.onclick=()=>{archivedView=flag;dashboard()}
+ }
+ state.all.forEach((q,index)=>{
+  if(q.placeholder||!!q.archived!==archivedView)return
+  let total=0,done=0,stage=-1
+  titles.forEach((title,i)=>{
+   const items=[...lists[0][i],...(q.extra['0-'+i]||[])]
+   items.forEach((t,j)=>{
+    if(/^[!#]/.test(t))return
+    total++
+    if(q.done['0-'+i+'-'+j])done++
+    else if(stage===-1)stage=i
+   })
+  })
+  const row=el(cards,'div','');row.className='projectCard'
+  const open=el(row,'button','');open.className='openProject'
+  el(open,'b',q.name)
+  const phase=el(open,'span','')
+  el(phase,'small',stage<0?'Все этапы пройдены':'Этап 0'+(stage+1))
+  el(phase,'span',stage<0?'Завершено':titles[stage])
+  const progress=el(open,'span','')
+  el(progress,'small','Мои задачи · '+done+' из '+total)
+  const pct=Math.round(done*100/total)
+  el(progress,'span',pct+'%')
+  const bar=el(progress,'span','');bar.className='track'
+  el(bar,'i','').style.width=pct+'%'
+  open.onclick=()=>{state.current=index;p=q;render();route('checklist')}
+  const action=el(row,'button',q.archived?'Восстановить':'В архив')
+  action.className='archiveAction'
+  action.onclick=()=>{q.archived=!q.archived;dashboard();save()}
+ })
+ if(!cards.children.length)el(cards,'p',archivedView?'Архив пуст.':count?'Все проекты в архиве.':'Нажми «Создать проект», чтобы открыть первый чек-лист.').className='empty'
+}
+$('#homeButton').onclick=()=>route('home')
 $('#create').onclick=()=>$('dialog').showModal();$('#cancel').onclick=()=>$('dialog').close()
-$('#newProject').onsubmit=e=>{e.preventDefault();let name=e.target.elements[0].value.trim();if(!name)return;p=project(name);state.current=state.all.push(p)-1;e.target.reset();$('dialog').close();render();route();save()}
+$('#newProject').onsubmit=e=>{e.preventDefault();let name=e.target.elements[0].value.trim();if(!name)return;if(state.all.length===1&&state.all[0].placeholder)state.all=[];archivedView=false;p=project(name);state.current=state.all.push(p)-1;e.target.reset();$('dialog').close();render();route('checklist');save()}
 $('#add').onsubmit=e=>{e.preventDefault();let t=e.target.elements[0].value.trim();if(!t)return;(p.extra[p.role+'-'+p.step]??=[]).push(' '+t);render();save()}
 render()
 const defaults=[2,2,2,5,4,3,7,2]
@@ -183,11 +253,14 @@ function dates(c){
  while(out.length<count+8){if(d.getUTCDay()%6)out.push(new Date(d));d.setUTCDate(d.getUTCDate()+1)}
  return out
 }
-let activeScreen=location.hash==='#calendar'?'calendar':'checklist'
+let activeScreen='home'
 function route(screen=activeScreen){
  activeScreen=screen
  const show=screen==='calendar'
- $('#calendar').hidden=!show;$('#checklist').hidden=show
+ $('#calendar').hidden=!show;$('#checklist').hidden=screen!=='checklist'
+ $('#home').hidden=screen!=='home'
+ $('#homeButton').hidden=$('#tabs').hidden=screen==='home'
+ if(screen==='home')dashboard()
  for(let a of document.querySelectorAll('#tabs [data-screen]'))a.setAttribute('aria-current',a.dataset.screen===screen?'page':'false')
  if(show){plan();save();calendar()}
 }
@@ -307,4 +380,4 @@ $('#start').onchange=e=>{if(e.target.value&&e.target.validity.valid){plan().star
 for(const b of document.querySelectorAll('#tabs [data-screen]'))b.onclick=()=>route(b.dataset.screen)
 window.matchMedia('(max-width:650px)').addEventListener('change',()=>{if(!$('#calendar').hidden)calendar()})
 route()
-</script><script type="module" src="disk.js?v=10"></script></html>
+</script><script type="module" src="disk.js?v=11"></script></html>
