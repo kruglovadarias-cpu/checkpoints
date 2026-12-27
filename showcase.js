@@ -40,15 +40,21 @@ function clientHTML(stages){
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
  <title>Дизайн сайта · Ход проекта</title>
  <style>
- *{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:#f5f4ef;color:#23241f;margin:auto;padding:24px 4%;max-width:980px}
+ *{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:#f4f4f2;color:#191919;margin:auto;padding:24px 4%;max-width:980px}
  header,section{border-radius:20px;padding:20px;margin-bottom:14px;background:white}
- header{background:#23241f;color:white}h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,36px);letter-spacing:-.04em;margin:8px 0}h2{font-size:19px}
+ header{background:#191919;color:white}h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,36px);letter-spacing:-.04em;margin:8px 0}h2{font-size:19px}
  .row{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between}
- .bar{margin-top:16px;border-radius:8px;background:#52534e;height:8px;overflow:hidden}.bar div{height:100%;background:#d5f575}
- small{font-size:13px}.tag{background:#ecece6;padding:4px 9px;border-radius:9px}.now{background:#d5f575}.late{background:#ffdf68}
+ .bar{margin-top:16px;border-radius:8px;background:#555555;height:8px;overflow:hidden}.bar div{height:100%;background:#cbfa58}
+ small{font-size:13px}.tag{background:#e9e9e7;padding:4px 9px;border-radius:9px}.now{background:#cbfa58}.late{background:#191919}
  ul{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px}
- li:before{content:"○";margin-right:6px;color:#76776b}li.done:before{content:"✓";color:#427118;font-weight:bold}
- aside{background:#f1f6e6;padding:12px;border-radius:12px;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:12px}
+ li:before{content:"○";margin-right:6px;color:#686865}li.done:before{content:"✓";color:#191919;font-weight:bold}
+ aside{background:#f4f4f2;padding:12px;border-radius:12px;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:12px}
+ 
+ .tag{border-radius:40px}.late{color:white}
+ li{display:flex;align-items:center;gap:7px}
+ li:before,li.done:before{content:"";display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid #ababab;border-radius:5px;margin:0;flex:none}
+ li.done:before{content:"✓";font:600 13px/1 system-ui;background:#191919;border-color:#191919;color:white}
+ aside{border-left:4px solid #cbfa58}
  </style><body><header><div class="row"><b>Дизайн сайта</b><small>Только просмотр</small></div>
  <h1>${current<0?'Проект завершён':'Сейчас · '+stages[current].title}</h1>
  <p>Готово ${complete} из ${items.length} пунктов · ${Math.round(complete/items.length*100)}%</p>
