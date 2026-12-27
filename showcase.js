@@ -34,7 +34,7 @@ function clientStages(q){
   const first=c?fmt(work[start]):'',last=c?fmt(work[cursor-1]):''
   const period=c?(first===last?first:first+' — '+last):'Раб. дни '+(start+1)+'–'+cursor
   const text=q.publicUpdates?.[i]
-  return {title,start,days,late,first,last,period,items:tasksFor(0,designer),client:tasksFor(1,customer),
+  return {paid:i===7&&q.done['0-7-5']===true,signed:i===7&&q.actSigned===true,title,start,days,late,first,last,period,items:tasksFor(0,designer),client:tasksFor(1,customer),
    note:typeof text==='string'&&validPublic(text)?text:''}
  })
 }
@@ -87,27 +87,115 @@ function clientHTML(stages){
  ${s.client.length?'<div><h3>От заказчика · '+finished(s.client)+' из '+s.client.length+'</h3>'+checklist(s.client)+'</div>':''}</div>
  ${s.note?'<aside><b>Комментарий дизайнера</b><p>'+escape(s.note)+'</p></aside>':''}
  <footer><a href="#top">↑ К календарю</a></footer></article>`).join('')}
+ <section class="flags"><h2>Завершение проекта</h2>${checklist([{label:'Оплачено',done:stages[7].paid},{label:'Акт подписан',done:stages[7].signed}])}</section>
  </body></html>`
 }
-function showPreview(){
+// Store editing credentials only in the designer's project, never in a viewer URL.
+const portal='https://checkpoints-view-ds27.rusticfoal33.chatgpt.site'
+const encoder=new TextEncoder()
+const hex=bytes=>Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+const fresh=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
+const jobs=new Map(),sent=new Map(),states=new Map()
+const info=()=>$('#liveStatus')
+const linkOf=({id,key})=>portal+'/#'+id+'.'+key
+function onlyPublic(q){
+ return JSON.stringify({stages:clientStages(q).map(({items,client,...s})=>({...s,items:items.map(x=>x.done),client:client.map(x=>x.done)}))})
+}
+function reflect(){
+ const live=p.liveView
+ const status=live&&states.get(live.id)
+ $('#makeLink').hidden=!!live
+ $('#copyLink').hidden=$('#revokeLink').hidden=!live
+ $('#copyLink').disabled=!!live&&status!=='ok'
+ $('#retryLink').hidden=status!=='error'
+ $('#liveURL').hidden=!live||status!=='ok'
+ $('#liveURL').value=live&&status==='ok'?linkOf(live):''
+ info().textContent=!live?'Доступ по ссылке выключен.':status==='ok'?'Просмотр без входа · обновление каждые 15 секунд':status==='error'?'Не удалось обновить витрину. Повтори попытку.':'Обновляем витрину…'
+}
+async function transmit(live,json){
+ let data=null
+ if(json!==null){
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(live.key.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['encrypt'])
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(json))
+  data=btoa(String.fromCharCode(...iv,...new Uint8Array(encrypted)))
+ }
+ const r=await fetch(portal+'/board/'+live.id,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:live.secret,data}),keepalive:true,signal:AbortSignal.timeout(16000)})
+ if(!r.ok)throw Error(String(r.status))
+}
+function syncOne(q){
+ const live=q.liveView
+ if(!live||live.removing)return
+ const id=live.id,json=onlyPublic(q)
+ if(sent.get(id)===json&&!jobs.has(id)){states.set(id,'ok');if(p.liveView?.id===id)reflect();return}
+ if(jobs.get(id)?.json===json)return
+ states.set(id,'pending')
+ const job={json}
+ job.promise=Promise.resolve(jobs.get(id)?.promise).then(()=>transmit(live,json)).then(()=>{
+  sent.set(id,json);states.set(id,'ok')
+ }).catch(()=>{sent.delete(id);states.set(id,'error')}).finally(()=>{
+  if(jobs.get(id)===job)jobs.delete(id)
+  else states.set(id,'pending')
+  if(p.liveView?.id===id)reflect()
+ })
+ jobs.set(id,job)
+ if(p.liveView?.id===id)reflect()
+}
+function syncViews(data){for(const q of data.all)if(q.liveView)syncOne(q)}
+function previewContent(){
  const html=clientHTML(clientStages(p))
- const frame=document.createElement('iframe')
- frame.id='viewer'
- frame.title='Витрина заказчика'
- frame.setAttribute('sandbox','')
- const previewURL=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
- frame.src=previewURL
- $('#preview').showModal()
- $('#preview').append(frame)
- $('#preview').onclose=()=>{frame.remove();URL.revokeObjectURL(previewURL)}
+ const frame=$('#viewer')
+ const old=frame.src
+ frame.src=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
+ if(old.startsWith('blob:'))URL.revokeObjectURL(old)
  $('#downloadView').onclick=()=>{
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
-  link.download='project-status.html'
-  link.click()
+  link.download='project-status.html';link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  }
 }
+function showPreview(){
+ const frame=document.createElement('iframe')
+ frame.id='viewer';frame.title='Витрина заказчика';frame.setAttribute('sandbox','')
+ $('#preview').append(frame)
+ $('#paidFlag').checked=!!p.done['0-7-5'];$('#actFlag').checked=p.actSigned===true
+ $('#preview').showModal()
+ $('#preview').onclose=()=>{URL.revokeObjectURL(frame.src);frame.remove()}
+ previewContent();reflect()
+ if(p.liveView&&!jobs.has(p.liveView.id))syncOne(p)
+}
+$('#paidFlag').onchange=e=>{p.done['0-7-5']=e.target.checked;render();save();previewContent()}
+$('#actFlag').onchange=e=>{p.actSigned=e.target.checked;save();previewContent()}
+$('#makeLink').onclick=async()=>{
+ const q=p
+ if(q.liveView)return
+ $('#makeLink').disabled=true
+ try{
+ const secret=fresh(),key=fresh()
+ const id=hex(await crypto.subtle.digest('SHA-256',encoder.encode(secret)))
+ q.liveView={secret,key,id};save();reflect()
+ }finally{$('#makeLink').disabled=false}
+}
+$('#retryLink').onclick=()=>syncOne(p)
+$('#copyLink').onclick=async()=>{
+ try{await navigator.clipboard.writeText(linkOf(p.liveView));info().textContent='Ссылка скопирована'}
+ catch{$('#liveURL').select();info().textContent='Нажми ⌘C, чтобы скопировать ссылку'}
+}
+$('#revokeLink').onclick=async()=>{
+ if(!confirm('Отключить ссылку? Она перестанет открываться у всех, кому её отправляли.'))return
+ const q=p,live=q.liveView
+ $('#revokeLink').disabled=true;$('#copyLink').disabled=true
+ try{
+ await jobs.get(live.id)?.promise
+ await transmit(live,null)
+ delete q.liveView;sent.delete(live.id);states.delete(live.id);save();reflect()
+ info().textContent='Ссылка отключена'
+ }catch{info().textContent='Не удалось отключить ссылку. Проверь соединение и повтори.'}
+ finally{$('#revokeLink').disabled=false}
+}
+window.addEventListener('online',()=>syncViews(state))
+setInterval(()=>{for(const q of state.all)if(q.liveView&&states.get(q.liveView.id)==='error')syncOne(q)},30000)
 function loadUpdate(i){
  const field=$('#publicText')
  field.value=p.publicUpdates?.[i]||''

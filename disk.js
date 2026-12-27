@@ -57,9 +57,11 @@ async function mount(store){
   try{
    revision=await store.commit(revision,snapshot)
    saved=snapshot
+   window.syncViews?.(JSON.parse(snapshot))
    if(dirty())schedule()
    else status()
   }catch(e){
+   if(p.liveView&&$('#preview').open)$('#liveStatus').textContent='Пока не сохранено на Диск. Проверь подключение и обнови проект.'
    say(['409','412','conflict'].includes(e.message)?'На Диске другая версия. Скачай свою копию перед обновлением.':'Не сохранено на Диск. Скачай копию или повтори попытку.')
    refresh.textContent='Проверить версию'
   }finally{busy=false;refresh.disabled=logout.disabled=false;if(queued){queued=false;schedule()}}

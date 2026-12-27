@@ -140,6 +140,13 @@ nav span{color:#575755}article{padding:clamp(20px,2.6vw,38px);border-radius:22px
 #items label:has(:checked) input{opacity:1}
 #calendar .controls button.late:disabled{opacity:.65}
 aside{border-left:4px solid var(--lime)}
+
+#preview{max-height:96dvh}#viewer{height:60dvh}.sharing{padding:12px 0 0;border-top:1px solid #eee;margin-top:10px}
+.sharing label{border:0;padding:2px 0;text-decoration:none;color:#191919;align-items:center;gap:6px;font-size:14px}
+.sharing .row{justify-content:flex-start;gap:12px}.sharing button{font-size:13px;padding:9px 13px}#makeLink,#copyLink{background:var(--lime)}
+#liveURL{min-width:100px;max-width:255px;font-size:12px;padding:8px;background:#f4f4f2}
+#liveStatus{display:block;margin:6px 0}.sharing p{font-size:12px;color:#555;margin:6px 0}
+@media(max-width:600px){#viewer{height:51dvh}#preview{padding:10px}.sharing .row{gap:7px}#liveURL{flex-basis:100%;max-width:none}}
 </style>
 <header><strong><i>✓</i> Процессы</strong><div class="row"><button id="homeButton" hidden>Мои проекты</button><button id="create">Создать проект</button></div></header>
 <section id="diskPanel" aria-label="Хранение проектов"><span id="diskState" role="status">Проекты в этом браузере</span>
@@ -165,7 +172,11 @@ aside{border-left:4px solid var(--lime)}
 <footer>Отметки и проекты хранятся только в этом браузере. У каждого, кто откроет ссылку, будет свой список.</footer>
 <dialog><strong>Новый проект</strong><form id="newProject"><input aria-label="Название проекта" placeholder="Название проекта" maxlength="65" required><button>Создать</button></form><button id="cancel">Отмена</button></dialog>
 <dialog id="preview" aria-label="Предпросмотр витрины"><div class="row"><b>Предпросмотр</b><button id="downloadView">Скачать снимок HTML</button><button id="exitView">Закрыть</button></div>
-<small>Снимок показывает состояние на момент скачивания. В него входят только публичные пункты, сроки и комментарии для заказчика.</small>
+<div class="sharing">
+<div class="row"><label><input type="checkbox" id="paidFlag">Оплачено</label><label><input type="checkbox" id="actFlag">Акт подписан</label></div>
+<p>Любой, у кого есть ссылка, увидит эту витрину и дальнейшие обновления. Файл HTML останется снимком.</p>
+<div class="row"><button id="makeLink">Создать ссылку</button><button id="copyLink" hidden>Копировать ссылку</button><input id="liveURL" readonly hidden aria-label="Ссылка для заказчика"><button id="retryLink" hidden>Повторить</button><button id="revokeLink" hidden>Отключить ссылку</button></div>
+<small role="status" id="liveStatus"></small></div>
 </dialog>
 <div id="tip" role="tooltip" hidden></div>
 <dialog id="reasonDialog" aria-labelledby="reasonTitle">
@@ -175,7 +186,7 @@ aside{border-left:4px solid var(--lime)}
 <small>Чтобы удалить комментарий, очисти поле и сохрани.</small>
 <div class="row"><button type="button" id="dismissReason">Отмена</button><button>Сохранить</button></div></form>
 </dialog>
-<script src="tasks-v2.js"></script><script defer src="showcase.js?v=10"></script><script>
+<script src="tasks-v2.js"></script><script defer src="showcase.js?v=11"></script><script>
 const $=s=>document.querySelector(s),titles=['Бриф и предложение','Договор и предоплата','Подготовка к работе','Исследование','Структура и прототип','Визуальная концепция','Макеты и проверка','Передача и оплата'],key='design-checklist-v1'
 const project=name=>({name,done:{},extra:{},step:0,role:0})
 let state={current:0,all:[{...project('Первый проект'),placeholder:true}]}
@@ -200,7 +211,7 @@ function splitResearch(q){
 if(state.version!==2){state.all.forEach(splitResearch);state.version=2}
 let p=state.all[state.current]
 let saveDisk=null
-function save(){if(saveDisk)return saveDisk();try{localStorage.setItem(key,JSON.stringify(state))}catch{$('footer').textContent='Сохранение недоступно. Изменения останутся только до закрытия страницы.'}}
+function save(){if(saveDisk)return saveDisk();try{localStorage.setItem(key,JSON.stringify(state));window.syncViews?.(state)}catch{$('footer').textContent='Сохранение недоступно. Изменения останутся только до закрытия страницы.'}}
 function el(parent,type,text){let n=document.createElement(type);n.textContent=text;parent.append(n);return n}
 function tasks(i){return [...lists[p.role][i],...(p.extra[p.role+'-'+i]||[])]}
 function id(i,j){return [p.role,i,j].join('-')}
@@ -438,4 +449,4 @@ $('#start').onchange=e=>{if(e.target.value&&e.target.validity.valid){plan().star
 for(const b of document.querySelectorAll('#tabs [data-screen]'))b.onclick=()=>route(b.dataset.screen)
 window.matchMedia('(max-width:650px)').addEventListener('change',()=>{if(!$('#calendar').hidden)calendar()})
 route()
-</script><script type="module" src="disk.js?v=11"></script></html>
+</script><script type="module" src="disk.js?v=12"></script></html>
